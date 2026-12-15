@@ -1,0 +1,35 @@
+# Локальная конфигурация и секреты Home Assistant
+secrets.yaml
+**/secrets.yaml
+.env
+.env.*
+!.env.example
+config/plant.local.yaml
+config/site.local.yaml
+.storage/
+**/.storage/
+*.db
+*.db-shm
+*.db-wal
+home-assistant.log*
+*.log
+*.pem
+*.key
+*.token
+backups/
+backup/
+*.tar
+*.tar.gz
+zigbee2mqtt/database.db
+zigbee2mqtt/coordinator_backup.json
+zigbee2mqtt/configuration.yaml
+# Рабочие файлы
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+node_modules/
+.DS_Store
