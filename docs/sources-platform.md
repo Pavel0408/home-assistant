@@ -7,7 +7,7 @@
 
 Источник: [официальная установка Home Assistant на Raspberry Pi](https://www.home-assistant.io/installation/raspberrypi/).
 
-Подтверждено: рекомендуемая установка HA OS, Raspberry Pi 4/5, минимум 2 GB RAM, носитель от 32 GB; образ соответствует модели Pi. Ethernet к самому Pi рекомендован как более надёжный вариант, но не обязателен: Wi-Fi можно настроить при первоначальной установке через Home Assistant Installer. Запись образа перезаписывает выбранный носитель. Модель Raspberry Pi пользователя пока не установлена.
+Подтверждено: для новой установки рекомендованы HAOS, Raspberry Pi 4/5 от 2 GB RAM и носитель от 32 GB. Это не полный список поддерживаемых плат: Pi 3 64-bit рассмотрен в [P20](#p20). Ethernet к самому Pi рекомендован как более надёжный вариант, но не обязателен: при наличии поддерживаемого Wi-Fi его можно настроить при первоначальной установке через Home Assistant Installer. Запись образа перезаписывает выбранный носитель. Фотографии платы владельца и неизвестные параметры разобраны в [raspberry-pi.md](raspberry-pi.md).
 
 <a id="p02"></a>
 ## P02. SONOFF BASIC-ZB1GSP в Zigbee2MQTT
@@ -21,7 +21,7 @@
 
 Источник: [официальная инструкция Zigbee2MQTT для HA](https://www.zigbee2mqtt.io/guide/installation/03_ha_addon.html).
 
-Описан путь установки через приложение/add-on; на странице указан 64-битный вариант и рекомендация не менее Raspberry Pi 4. Выбор Z2M в проекте предпочтительный, но существующая интеграция пользователя пока неизвестна.
+Описан путь установки через приложение/add-on; на странице указан 64-битный вариант и рекомендация не менее Raspberry Pi 4. Отдельно предупреждается о возможной нестабильности Pi 3 из-за ограниченных ресурсов. Это существенное ограничение выбранного состава HA + MQTT + Z2M, даже если HAOS поддерживает плату. Выбор Z2M в проекте предпочтительный, но существующая интеграция пользователя пока неизвестна.
 
 <a id="p04"></a>
 ## P04. Резервные копии и восстановление
@@ -120,6 +120,62 @@ ZHA — штатная Zigbee-интеграция HA. Выбор между н�
 Источники: [Zigbee2MQTT Devices and Groups](https://www.zigbee2mqtt.io/guide/configuration/devices-groups.html), параметры `optimistic`, `filtered_cache`; [MQTT Topics and Messages](https://www.zigbee2mqtt.io/guide/usage/mqtt_topics_and_messages.html), раздел `/get`.
 
 При `optimistic: true` состояние может обновиться сразу после успешно отправленной команды, без подтверждения самим устройством. При `false` Z2M ждёт отчёт устройства. `/get` позволяет запросить поддерживаемое поле, но возможность чтения определяется конкретной моделью. В проекте optimistic-публикация не считается ACK; подтверждения заново получают после запуска/восстановления связи. Проверка не доказывает механическую циркуляцию насоса.
+
+<a id="p18"></a>
+## P18. Сопоставление Raspberry Pi по внешнему виду
+
+Источники: [официальный обзор классических плат](https://www.raspberrypi.com/documentation/computers/sbcs.html),
+[Pi 2 Model B](https://www.raspberrypi.com/products/raspberry-pi-2-model-b/),
+[Pi 3 Model B](https://www.raspberrypi.com/products/raspberry-pi-3-model-b/).
+
+У старых B-плат есть общие разъёмы: четыре USB, Ethernet, полноразмерный HDMI,
+microSD и 40 GPIO. Общий набор не доказывает именно Pi 3. Паспортные 1 GB RAM
+Pi 2/3 не являются измерением неизвестного экземпляра на фото. У Pi 2 встречаются
+как BCM2836, так и 64-битные BCM2837/BCM2837B0 в разных ревизиях.
+
+<a id="p19"></a>
+## P19. Определение модели и ревизии без переустановки
+
+Источник: [Raspberry Pi — revision codes и идентификация через Device Tree](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#raspberry-pi-revision-codes).
+
+Модель проверяют через Device Tree; код `Revision` доступен в `/proc/cpuinfo`.
+Для публичного результата достаточно модели/ревизии, без поля `Serial`.
+Строка `Hardware: BCM2835` не является надёжным определением фактического процессора.
+Команды чтения и различие хоста/контейнера описаны в [профиле Pi](raspberry-pi.md).
+
+<a id="p20"></a>
+## P20. Поддерживаемые платы и фактический образ HAOS
+
+Источники: [HAOS — Raspberry Pi](https://contributors.home-assistant.io/os/operating-system/raspberry-pi/),
+[список поддерживаемых плат](https://contributors.home-assistant.io/os/operating-system/boards/),
+[релиз HAOS 18.5](https://github.com/home-assistant/operating-system/releases/tag/18.5),
+[метаданные релиза с именами файлов](https://api.github.com/repos/home-assistant/operating-system/releases/tags/18.5).
+
+Pi 3 Model B/B+ поддерживается как `rpi3_64` / machine `raspberrypi3-64`.
+По состоянию на 15.12.2026 стабильный HAOS 18.5 от 06.11.2026 содержит образ
+`haos_rpi3-64-18.5.img.xz`; `.raucb` — отдельный пакет обновления.
+С HAOS 17 цели сборки только 64-битные; цель Pi 2 удалена, Pi 1 исключена ещё раньше.
+Наличие аппаратно 64-битного процессора у отдельных Pi 2 не означает официальную
+поддержку платы. Перед развёртыванием повторно проверить релиз и целевой образ.
+
+<a id="p21"></a>
+## P21. Прекращение поддержки 32-битных установок HA
+
+Источники: [System architecture](https://www.home-assistant.io/more-info/unsupported/system_architecture/),
+[Home Assistant 2025.12](https://www.home-assistant.io/blog/2025/12/03/release-202512/).
+
+Поддержка `armhf`, `armv7` и `i386` окончательно прекращена с 2025.12. Для Pi 3
+нужна 64-битная установка; выбор старого 32-битного образа ради экономии памяти
+не является поддерживаемым решением. Миграция существующей системы требует резервной копии.
+
+<a id="p22"></a>
+## P22. Питание Raspberry Pi
+
+Источник: [Raspberry Pi — Power supply](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#power-supply).
+
+Для Pi 3 официальный ориентир — micro-USB источник 5,1 V / 2,5 A.
+Нагрузка зависит от подключённой периферии. Тип гнезда на фото не подтверждает
+характеристики блока питания и качество кабеля владельца.
 
 ## Использование источников Codex
 

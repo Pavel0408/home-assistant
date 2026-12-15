@@ -13,13 +13,20 @@ inventory:
   boiler_smart_relays_received: 2  # Оба BASIC-ZB1GSP прямо подтверждены владельцем.
   boiler_interface_relays_received: 2
   boiler_control_components_received: true
+  raspberry_pi_present: true  # Владелец показал плату в корпусе со вставленной microSD.
 
 deployment:
   simulation: true
   commissioned: false
   operating_mode: AUTO  # AUTO | OFF | SERVICE_LOCKED
-  raspberry_pi_model: null
+  raspberry_pi_model: null  # Старый B-формат; точную модель по фото не подтвердили.
+  raspberry_pi_identification_status: photos_only_unconfirmed
+  raspberry_pi_board_revision: null
+  raspberry_pi_ram_mb: null
+  raspberry_pi_storage_capacity_gb: null  # Наличие microSD видно; ёмкость/состояние неизвестны.
+  raspberry_pi_resource_check_passed: false
   installed_os: null
+  installed_os_architecture: null
   home_assistant_version: null
   zigbee_stack: null  # Zigbee2MQTT предложен для новой установки; существующий стек сначала проверить.
   coordinator_model: SONOFF ZBDongle-E
