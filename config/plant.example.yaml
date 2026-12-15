@@ -5,6 +5,15 @@ schema_version: 1
 project: two_zone_heating
 timezone: Europe/Moscow
 
+# Подтверждённое получение; это не признаки завершённой пусконаладки.
+inventory:
+  zigbee_coordinators_received: 1
+  temperature_sensors_received: 2
+  pump_smart_plugs_received: 2
+  boiler_smart_relays_received: 2  # Оба BASIC-ZB1GSP прямо подтверждены владельцем.
+  boiler_interface_relays_received: 2
+  boiler_control_components_received: true
+
 deployment:
   simulation: true
   commissioned: false
@@ -106,7 +115,7 @@ policy:
   optimistic_actuator_state_allowed: false
 
 commissioning_evidence:
-  boiler_channel_completeness_verified: false  # IEK x2 получены; второй BASIC и монтаж двух каналов ещё не подтверждены.
+  boiler_channel_completeness_verified: false  # Проверка маркировки и сборки двух независимых каналов на месте; получение отдельно в inventory.
   wiring_verified: false
   hydraulics_ready: false
   both_boiler_request_off_on_tests_passed: false
