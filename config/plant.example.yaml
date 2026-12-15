@@ -1,0 +1,116 @@
+# СПЕЦИФИКАЦИЯ НАСТРОЕК, не готовый YAML-пакет Home Assistant.
+# Codex реализует импорт/валидацию либо эквивалентный config/options flow.
+# Реальные значения хранить в игнорируемом plant.local.yaml / HA config entries.
+schema_version: 1
+project: two_zone_heating
+timezone: Europe/Moscow
+
+deployment:
+  simulation: true
+  commissioned: false
+  operating_mode: AUTO  # AUTO | OFF | SERVICE_LOCKED
+  raspberry_pi_model: null
+  installed_os: null
+  home_assistant_version: null
+  zigbee_stack: null  # Zigbee2MQTT предложен для новой установки; существующий стек сначала проверить.
+  coordinator_model: null
+
+schedule:
+  day:
+    start: "07:00:00"
+    end: "23:00:00"
+    source: gas
+    lower_c: 20.5
+    upper_c: 21.5
+  night:
+    start: "23:00:00"
+    end: "07:00:00"
+    source: electric
+    lower_c: 21.0
+    upper_c: 22.0
+
+sources:
+  gas:
+    boiler: "BAXI LUNA-3, около 31 кВт; точное исполнение проверить"
+    smart_relay: SONOFF BASIC-ZB1GSP
+    interface_relay: IEK OIR-116-AC230V
+    request_entity: null
+    availability_entity: null
+    physical_run_feedback_entity: null
+    power_on_off_verified: false
+    request_closed_means_heat_verified: false
+  electric:
+    boiler: BAXI AMPERA Pro 12
+    smart_relay: SONOFF BASIC-ZB1GSP
+    interface_relay: IEK OIR-116-AC230V
+    request_entity: null
+    availability_entity: null
+    physical_run_feedback_entity: null
+    power_on_off_verified: false
+    request_closed_means_heat_verified: false
+
+zones:
+  floor_1:
+    temperature_entity: null
+    temperature_device_model: null
+    temperature_sample_timestamp_source: null
+    pump_entity: null
+    pump_model: null
+    smart_plug_model: null
+    pump_power_entity: null
+    pump_flow_feedback_entity: null
+    pump_power_on_off_verified: false
+    temperature_max_age_s: 1200  # Предложение; сверить реальную отчётность датчика.
+  floor_2:
+    temperature_entity: null
+    temperature_device_model: null
+    temperature_sample_timestamp_source: null
+    pump_entity: null
+    pump_model: null
+    smart_plug_model: null
+    pump_power_entity: null
+    pump_flow_feedback_entity: null
+    pump_power_on_off_verified: false
+    temperature_max_age_s: 1200
+
+timing:
+  pump_prime_s: 10
+  zone_postrun_s: 60
+  plant_postrun_s: 300
+  changeover_postrun_s: 300
+  startup_recovery_postrun_s: 300
+  source_min_off_s: 300
+  break_before_make_s: 5
+  recovery_stability_s: 60
+  command_timeout_s: 15
+  command_retries: 2  # Дополнительные повторы OFF/опроса, не слепые повторы ON котла.
+  reconcile_interval_s: 15
+  actuator_max_age_s: 60
+
+policy:
+  unknown_demand_inside_band: "off"
+  preserve_demand_on_normal_schedule_change: true
+  any_critical_device_invalid: global_fault
+  automatic_backup_boiler: false
+  simultaneous_boiler_requests: false
+  mqtt_retain_control_commands: false
+  optimistic_actuator_state_allowed: false
+
+commissioning_evidence:
+  wiring_verified: false
+  hydraulics_ready: false
+  both_boiler_request_off_on_tests_passed: false
+  fresh_sensor_contract_verified: false
+  actuator_ack_contract_verified: false
+  software_sequence_verified: false
+  power_restore_tests_passed: false
+  hardware_interlock_verified: false
+  hardware_interlock_description: null
+  internal_ampera_postrun_minutes: 5  # Настройка 11.2 после реальной наладки; не результат измерения.
+  internal_luna_postrun_minutes: null
+  electric_power_limit_kw: null  # Не устанавливать 12 кВт автоматически при вводе 15 кВт на дом.
+
+notifications:
+  persistent_notification: true
+  mobile_notify_target: null
+  low_temperature_warning_c: null

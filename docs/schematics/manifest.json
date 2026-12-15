@@ -1,0 +1,18 @@
+{
+  "documents": [
+    {
+      "file": "BAXI_IEK_OIR116_owner_guide.pdf",
+      "sha256": "2c2731d89a5e55f215e083a6bf6e33665d0f79ee01fd8fdb97378c1bf49dbf7e",
+      "bytes": 404626,
+      "revision": "2026-12-08",
+      "scope": "boiler request wiring and AMPERA setup; not external pump wiring"
+    },
+    {
+      "file": "BAXI_IEK_OIR116_electrician.pdf",
+      "sha256": "9677c1c44a4e0146d9af4a962ba9bd7f5d484830d6b29bd465f390b98f9adf20",
+      "bytes": 54580,
+      "revision": "2026-12-08",
+      "scope": "boiler request wiring and AMPERA setup; not external pump wiring"
+    }
+  ]
+}
