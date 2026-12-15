@@ -13,7 +13,11 @@ deployment:
   installed_os: null
   home_assistant_version: null
   zigbee_stack: null  # Zigbee2MQTT предложен для новой установки; существующий стек сначала проверить.
-  coordinator_model: null
+  coordinator_model: SONOFF ZBDongle-E
+  coordinator_firmware_version: null
+  coordinator_serial_port: null
+  zigbee2mqtt_serial_adapter: ember  # Для новой установки Z2M; не указание менять существующий ZHA.
+  zigbee2mqtt_rtscts: false
 
 schedule:
   day:
@@ -52,26 +56,30 @@ sources:
 zones:
   floor_1:
     temperature_entity: null
-    temperature_device_model: null
+    temperature_device_model: SONOFF SNZB-02B
     temperature_sample_timestamp_source: null
     pump_entity: null
     pump_model: null
-    smart_plug_model: null
+    smart_plug_model: SONOFF S60ZBTPF
     pump_power_entity: null
     pump_flow_feedback_entity: null
     pump_power_on_off_verified: false
-    temperature_max_age_s: 1200  # Предложение; сверить реальную отчётность датчика.
+    temperature_max_age_s: 1200  # Только после проверки reporting <=600 с; стандарт Z2M может быть 3600 с.
+    temperature_reporting_max_interval_target_s: 600  # Цель наладки, не подтверждённая настройка.
+    temperature_reporting_verified: false
   floor_2:
     temperature_entity: null
-    temperature_device_model: null
+    temperature_device_model: SONOFF SNZB-02B
     temperature_sample_timestamp_source: null
     pump_entity: null
     pump_model: null
-    smart_plug_model: null
+    smart_plug_model: SONOFF S60ZBTPF
     pump_power_entity: null
     pump_flow_feedback_entity: null
     pump_power_on_off_verified: false
-    temperature_max_age_s: 1200
+    temperature_max_age_s: 1200  # То же условие reporting <=600 с.
+    temperature_reporting_max_interval_target_s: 600
+    temperature_reporting_verified: false
 
 timing:
   pump_prime_s: 10
@@ -86,6 +94,7 @@ timing:
   command_retries: 2  # Дополнительные повторы OFF/опроса, не слепые повторы ON котла.
   reconcile_interval_s: 15
   actuator_max_age_s: 60
+  actuator_poll_interval_s: 30  # Активное чтение state сетевых выходов, не батарейных датчиков.
 
 policy:
   unknown_demand_inside_band: "off"
@@ -97,6 +106,7 @@ policy:
   optimistic_actuator_state_allowed: false
 
 commissioning_evidence:
+  boiler_channel_completeness_verified: false  # Получение второго BASIC и двух IEK ещё не подтверждено.
   wiring_verified: false
   hydraulics_ready: false
   both_boiler_request_off_on_tests_passed: false
