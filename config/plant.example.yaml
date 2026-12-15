@@ -19,8 +19,9 @@ deployment:
   simulation: true
   commissioned: false
   operating_mode: AUTO  # AUTO | OFF | SERVICE_LOCKED
-  raspberry_pi_model: null  # Старый B-формат; точную модель по фото не подтвердили.
-  raspberry_pi_identification_status: photos_only_unconfirmed
+  raspberry_pi_model: null  # Заполнить после чтения Device Tree/маркировки.
+  raspberry_pi_suspected_model: Raspberry Pi 3 Model B  # Вывод по уточняющему фото, не подтверждение.
+  raspberry_pi_identification_status: visual_inference_pending_confirmation
   raspberry_pi_board_revision: null
   raspberry_pi_ram_mb: null
   raspberry_pi_storage_capacity_gb: null  # Наличие microSD видно; ёмкость/состояние неизвестны.
