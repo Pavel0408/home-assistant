@@ -106,7 +106,7 @@ policy:
   optimistic_actuator_state_allowed: false
 
 commissioning_evidence:
-  boiler_channel_completeness_verified: false  # Получение второго BASIC и двух IEK ещё не подтверждено.
+  boiler_channel_completeness_verified: false  # IEK x2 получены; второй BASIC и монтаж двух каналов ещё не подтверждены.
   wiring_verified: false
   hydraulics_ready: false
   both_boiler_request_off_on_tests_passed: false
