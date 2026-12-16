@@ -35,6 +35,16 @@ class ProvenanceTest(unittest.TestCase):
     def test_exact_configuration(self):
         self.assertTrue(provenance.current_field_contract(self.sample, self.temperature, self.outlets))
 
+    def test_uuid_reads_require_json_only_output(self):
+        for output, allowed in (("json", True), ("attribute_and_json", False), ("attribute", False)):
+            with self.subTest(output=output):
+                configuration = deepcopy(self.sample)
+                configuration["config"]["advanced"]["output"] = output
+                self.assertEqual(
+                    provenance.current_field_contract(configuration, self.temperature, self.outlets),
+                    allowed,
+                )
+
     def test_retained_cached_and_optimistic_sources_are_refused(self):
         for setting in (
             "startup_cache", "retain", "missing_field_filter", "optimistic",

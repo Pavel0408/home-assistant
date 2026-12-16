@@ -23,7 +23,8 @@ def current_field_contract(
         return False
     if advanced.get("cache_state_send_on_startup") is not False:
         return False
-    if advanced.get("output", "json") not in ("json", "attribute_and_json"):
+    # Attribute output creates a distinct topic for each tagged read.
+    if advanced.get("output", "json") != "json":
         return False
     settings = {
         options.get("friendly_name"): options

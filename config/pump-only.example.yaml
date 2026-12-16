@@ -1,5 +1,6 @@
 # Merge this block at the root of Home Assistant's configuration.yaml.
 # Identify the four Zigbee2MQTT devices on the installation before using it.
+# The Zigbee2MQTT profile uses advanced.output: json for tagged relay reads.
 two_zone_heating:
   base_topic: zigbee2mqtt
   temperature_devices:

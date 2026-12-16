@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Mapping
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import json
 from time import monotonic
 from typing import Any
@@ -18,6 +18,8 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .provenance import OUTLET_READ_PREFIX, current_field_contract
 from .pump_only import FLOORS, Command, PumpOnlyController
+
+BRIDGE_INFO_RETRY_SECONDS = 30
 
 
 class PumpRuntime:
@@ -39,6 +41,8 @@ class PumpRuntime:
         self.poll_floor = FLOORS[0]
         self.confirm_floor: int | None = None
         self.outlet_queries: dict[int, tuple[str, float]] = {}
+        self.unsubscribe_bridge_info: Callable[[], None] | None = None
+        self.bridge_info_retry_after = 0.0
         self.lock = asyncio.Lock()
         self.unsubscribers: list[Callable[[], None]] = []
 
@@ -46,7 +50,7 @@ class PumpRuntime:
         self.mqtt_online = mqtt.is_connected(self.hass)
         self.unsubscribers.append(mqtt.async_subscribe_connection_status(self.hass, self._mqtt_changed))
         self.unsubscribers.append(await mqtt.async_subscribe(self.hass, f"{self.base}/bridge/state", self._bridge_message))
-        self.unsubscribers.append(await mqtt.async_subscribe(self.hass, f"{self.base}/bridge/info", self._bridge_info))
+        await self._subscribe_bridge_info()
         for floor, (sensor, outlet) in enumerate(zip(self.sensors, self.outlets, strict=True), 1):
             self.unsubscribers.append(await mqtt.async_subscribe(self.hass, f"{self.base}/{sensor}", self._temperature_callback(floor)))
             self.unsubscribers.append(await mqtt.async_subscribe(self.hass, f"{self.base}/{outlet}", self._outlet_callback(floor)))
@@ -74,6 +78,8 @@ class PumpRuntime:
     @callback
     def _stop(self, _: Event) -> None:
         self.disarm()
+        if self.unsubscribe_bridge_info is not None:
+            self.unsubscribe_bridge_info()
         for unsubscribe in self.unsubscribers:
             unsubscribe()
 
@@ -105,15 +111,31 @@ class PumpRuntime:
     @callback
     def _bridge_message(self, message: ReceiveMessage) -> None:
         online = self._json(message).get("state") == "online"
-        if self.bridge_online and not online:
+        if not online:
             self.wire_contract = False
+        elif not self.bridge_online:
+            self.bridge_info_retry_after = 0.0
         self.bridge_online = online
         self._synchronise_bridge()
 
     @callback
     def _bridge_info(self, message: ReceiveMessage) -> None:
+        if not (self.mqtt_online and self.bridge_online):
+            return
         self.wire_contract = current_field_contract(self._json(message), self.sensors, self.outlets)
         self._synchronise_bridge()
+
+    async def _subscribe_bridge_info(self) -> None:
+        # A new HA MQTT subscription gets broker-retained metadata even if only
+        # Zigbee2MQTT reconnected. Replace the old callback after registering it.
+        unsubscribe = await mqtt.async_subscribe(self.hass, f"{self.base}/bridge/info", self._bridge_info)
+        if self.unsubscribe_bridge_info is not None:
+            self.unsubscribe_bridge_info()
+        self.unsubscribe_bridge_info = unsubscribe
+
+    def _thresholds(self, when: datetime) -> tuple[float, float | None]:
+        period = "day" if 7 <= when.astimezone(self.clock_zone).hour < 23 else "night"
+        return self.config[f"{period}_target"], self.config.get(f"{period}_lower_target")
 
     def _temperature_callback(self, floor: int) -> Callable[[ReceiveMessage], None]:
         @callback
@@ -123,25 +145,42 @@ class PumpRuntime:
             data = self._json(message)
             if "temperature" in data:
                 value = data["temperature"]
-                self.control.temperature(floor, value if type(value) in (float, int) else None, message.timestamp)
+                delay = max(0, monotonic() - message.timestamp)
+                # ReceiveMessage uses a monotonic timestamp; resolve its local
+                # schedule from the corresponding wall time, including midnight.
+                received_at = datetime.now(timezone.utc) - timedelta(seconds=delay)
+                target, lower_target = self._thresholds(received_at)
+                self.control.temperature(
+                    floor, value if type(value) in (float, int) else None, message.timestamp,
+                    target=target, lower_target=lower_target,
+                )
         return process
 
     def _outlet_callback(self, floor: int) -> Callable[[ReceiveMessage], None]:
         @callback
         def process(message: ReceiveMessage) -> None:
+            if message.retain or not self.control.bridge_online:
+                return
+            data = self._json(message)
             query = self.outlet_queries.get(floor)
-            if message.retain or query is None:
+            if query is not None:
+                key, issued_at = query
+                result = data.get(key)
+                if (
+                    isinstance(result, Mapping)
+                    and 0 <= message.timestamp - issued_at <= self.control.timing.command_timeout
+                ):
+                    value = result.get("onOff")
+                    if type(value) is int and value in (0, 1):
+                        del self.outlet_queries[floor]
+                        self.control.outlet(floor, value == 1, message.timestamp)
+                        return
+            if data.get("state") != "OFF" or not self.control.outlet_off_hint(floor, message.timestamp):
                 return
-            key, issued_at = query
-            if not 0 <= message.timestamp - issued_at <= self.control.timing.command_timeout:
-                return
-            result = self._json(message).get(key)
-            if not isinstance(result, Mapping):
-                return
-            value = result.get("onOff")
-            if type(value) is int and value in (0, 1):
+            if query is not None and message.timestamp >= query[1]:
                 del self.outlet_queries[floor]
-                self.control.outlet(floor, value == 1, message.timestamp)
+            self.poll_after = 0
+            self.poll_floor = floor
         return process
 
     async def _read_outlet(self, floor: int) -> None:
@@ -164,14 +203,16 @@ class PumpRuntime:
             return
         async with self.lock:
             now = monotonic()
-            hour = datetime.now(self.clock_zone).hour
-            period = "day" if 7 <= hour < 23 else "night"
+            target, lower_target = self._thresholds(datetime.now(self.clock_zone))
             command = self.control.plan(
-                now,
-                self.config[f"{period}_target"],
-                armed=self.armed,
-                lower_target=self.config.get(f"{period}_lower_target"),
+                now, target, armed=self.armed, lower_target=lower_target,
             )
+            if self.mqtt_online and self.bridge_online and not self.wire_contract:
+                if self.armed:
+                    self.control.reason = "waiting_for_bridge_contract"
+                if now >= self.bridge_info_retry_after:
+                    self.bridge_info_retry_after = now + BRIDGE_INFO_RETRY_SECONDS
+                    await self._subscribe_bridge_info()
             if self.control.bridge_online:
                 if self.confirm_floor is not None:
                     floor, self.confirm_floor = self.confirm_floor, None

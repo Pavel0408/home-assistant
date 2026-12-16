@@ -55,22 +55,44 @@ class PumpOnlyController:
             self.candidate = None
         self.bridge_online = online
 
-    def temperature(self, floor: int, value: float | None, now: float) -> None:
+    def temperature(
+        self, floor: int, value: float | None, now: float, *,
+        target: float | None = None, lower_target: float | None = None,
+    ) -> None:
         """Input is a fresh temperature report, not a restored entity value."""
         if not self.bridge_online:
             return
         previous = self.temperatures.get(floor)
         if previous is not None and now < previous[1]:
             return
+        if target is not None:
+            # At a schedule boundary the previous, still fresh readings apply
+            # under the new thresholds until this reading replaces one of them.
+            self._remember_candidate(self._desired_single(now, target, lower_target), now)
         if value is None or not isfinite(value):
             self.temperatures.pop(floor, None)
-            self.heat_requests.clear()
+            self.heat_requests.discard(floor)
             self.candidate = None
         else:
             if previous and not self._recent(previous[1], now, self.timing.temperature_age):
-                self.heat_requests.clear()
+                self.heat_requests.discard(floor)
                 self.candidate = None
             self.temperatures[floor] = (value, now)
+        if target is not None:
+            self._remember_candidate(self._desired_single(now, target, lower_target), now)
+
+    def outlet_off_hint(self, floor: int, now: float) -> bool:
+        """Revoke readiness and signal when a new read is needed."""
+        previous = self.outlets.get(floor)
+        pending = self.pending.get(floor)
+        if previous is not None:
+            if now < previous.observed_at:
+                return False
+            if not previous.on:
+                return bool(pending and pending[0].on)
+            del self.outlets[floor]
+            self.candidate = None
+        return True
 
     def outlet(self, floor: int, on: bool, now: float) -> None:
         """Process physical relay reports even if a command has become obsolete."""
@@ -107,24 +129,35 @@ class PumpOnlyController:
         return timed_out
 
     def _desired_single(self, now: float, target: float, lower_target: float | None) -> int | None:
-        samples = [self.temperatures.get(floor) for floor in FLOORS]
-        if not all(sample and self._recent(sample[1], now, self.timing.temperature_age) for sample in samples):
+        if not isfinite(target) or (lower_target is not None and not (
+            isfinite(lower_target) and lower_target < target
+        )):
             self.heat_requests.clear()
-            self.reason = "temperature_unverified"
+            self.reason = "invalid_target"
             return None
-        first, second = (sample[0] for sample in samples if sample is not None)
-        self.reason = "both_requested"
+        current = {
+            floor: temperature for floor, (temperature, reported_at) in self.temperatures.items()
+            if self._recent(reported_at, now, self.timing.temperature_age)
+        }
         if lower_target is None:
             self.heat_requests.clear()
-            if first < target and second < target:
-                self.reason = "both_below_target"
-                return None
         else:
-            for floor, temperature in zip(FLOORS, (first, second), strict=True):
+            self.heat_requests.intersection_update(current)
+            for floor, temperature in current.items():
                 if temperature <= lower_target:
                     self.heat_requests.add(floor)
                 elif temperature >= target:
                     self.heat_requests.discard(floor)
+        if len(current) != len(FLOORS):
+            self.reason = "temperature_unverified"
+            return None
+        first, second = current[1], current[2]
+        self.reason = "both_requested"
+        if lower_target is None:
+            if first < target and second < target:
+                self.reason = "both_below_target"
+                return None
+        else:
             if len(self.heat_requests) == 2:
                 self.reason = "both_below_target"
                 return None
@@ -140,6 +173,11 @@ class PumpOnlyController:
             return None
         return 1 if first < second else 2
 
+    def _remember_candidate(self, desired: int | None, now: float) -> None:
+        if desired != self.candidate:
+            self.candidate = desired
+            self.candidate_since = now
+
     def plan(self, now: float, target: float, *, armed: bool, lower_target: float | None = None) -> Command | None:
         """Return at most one command. Readback and the next tick precede any OFF."""
         if not armed or not self.bridge_online:
@@ -151,24 +189,20 @@ class PumpOnlyController:
             floor for floor, outlet in self.outlets.items()
             if self._recent(outlet.observed_at, now, self.timing.outlet_age)
         }
-        valid_targets = isfinite(target) and (
-            lower_target is None or (isfinite(lower_target) and lower_target < target)
-        )
-        if valid_targets:
-            desired = self._desired_single(now, target, lower_target)
-        else:
-            self.heat_requests.clear()
-            self.reason = "invalid_target"
-            desired = None
+        desired = self._desired_single(now, target, lower_target)
         if timed_out or len(verified) != len(FLOORS):
             self.reason = "outlet_unverified"
             desired = None
-        if desired != self.candidate:
-            self.candidate = desired
-            self.candidate_since = now
+        self._remember_candidate(desired, now)
 
         # Circulation wins over a temperature-based reduction during recovery.
-        for floor in FLOORS if desired is None else (desired,):
+        if desired is None:
+            start_order = FLOORS
+        elif any(self.outlets[floor].on for floor in verified):
+            start_order = (desired,)
+        else:
+            start_order = (desired, 3 - desired)
+        for floor in start_order:
             pending = self.pending.get(floor)
             if now < self.retry_after.get(floor, 0) or (pending and pending[0].on):
                 continue

@@ -94,6 +94,16 @@ class PumpOnlyTest(unittest.TestCase):
         self.assertIsNone(self.plan(144))
         self.assertEqual(self.plan(145), Command(1, True))
 
+    def test_available_backup_starts_while_preferred_pump_is_in_backoff(self):
+        self.outlets(False, True, 100)
+        first = self.plan(100, lower_target=20.5)
+        self.assertEqual(first, Command(1, True))
+        self.control.dispatched(first, 100)
+        self.assertIsNone(self.plan(115, lower_target=20.5))
+        self.control.outlet(1, False, 116)
+        self.control.outlet(2, False, 121)
+        self.assertEqual(self.plan(121, lower_target=20.5), Command(2, True))
+
     def test_uncertain_off_recovers_circulation_without_backoff(self):
         self.outlets(True, True, 100)
         self.assertIsNone(self.plan(100))
@@ -171,6 +181,30 @@ class PumpOnlyTest(unittest.TestCase):
         self.assertIsNone(self.plan(141, target=22.0, lower_target=21.0))
         self.outlets(True, True, 155)
         self.assertEqual(self.plan(161, target=22.0, lower_target=21.0), Command(2, False))
+
+    def test_crossing_lower_threshold_survives_an_in_band_report_before_tick(self):
+        self.outlets(True, False, 100)
+        self.assertIsNone(self.plan(100, lower_target=20.5))
+        self.control.temperature(2, 20.5, 110, target=21.5, lower_target=20.5)
+        self.control.temperature(2, 20.7, 111, target=21.5, lower_target=20.5)
+        self.assertEqual(self.plan(112, lower_target=20.5), Command(2, True))
+
+    def test_opposite_thresholds_reset_the_stable_selection_between_ticks(self):
+        self.outlets(True, True, 100)
+        self.assertIsNone(self.plan(100, lower_target=20.5))
+        self.control.temperature(2, 20.5, 115, target=21.5, lower_target=20.5)
+        self.control.temperature(2, 21.5, 116, target=21.5, lower_target=20.5)
+        self.control.temperature(2, 21.2, 117, target=21.5, lower_target=20.5)
+        self.assertIsNone(self.plan(120, lower_target=20.5))
+        self.assertEqual(self.control.heat_requests, {1})
+        self.assertEqual(self.plan(136, lower_target=20.5), Command(2, False))
+
+    def test_first_night_report_applies_schedule_to_last_day_sample_first(self):
+        self.outlets(True, False, 100)
+        self.control.temperature(2, 20.8, 100, target=21.5, lower_target=20.5)
+        self.assertIsNone(self.plan(100, lower_target=20.5))
+        self.control.temperature(2, 21.3, 110, target=22.0, lower_target=21.0)
+        self.assertEqual(self.plan(111, target=22.0, lower_target=21.0), Command(2, True))
 
     def test_no_demand_keeps_one_running_pump_across_temperature_crossover(self):
         self.outlets(True, False, 100)
