@@ -1,0 +1,6 @@
+arm_pumps:
+  name: Arm temporary pump control
+  description: Authorize automatic pump requests after physical commissioning and MQTT evidence checks.
+disarm_pumps:
+  name: Disarm temporary pump control
+  description: Suspend automatic pump commands while leaving current outputs under manual supervision.

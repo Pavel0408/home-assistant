@@ -1,0 +1,17 @@
+# Merge this block at the root of Home Assistant's configuration.yaml.
+# Identify the four Zigbee2MQTT devices on the installation before using it.
+two_zone_heating:
+  base_topic: zigbee2mqtt
+  temperature_devices:
+    - SENSOR_FLOOR_1
+    - SENSOR_FLOOR_2
+  outlet_devices:
+    - PUMP_SOCKET_FLOOR_1
+    - PUMP_SOCKET_FLOOR_2
+  timezone: Europe/Moscow
+  day_lower_target: 20.5
+  day_target: 21.5
+  night_lower_target: 21
+  night_target: 22
+  commissioned: false
+  arm_on_start: false
